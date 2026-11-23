@@ -1,0 +1,11 @@
+{
+  "0": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)",
+  "1": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)",
+  "2": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)",
+  "3": "C3: Loop Engineering & Terminasi (D13, R2, S2)",
+  "4": "C4: Orkestrasi, Routing & Subagent (M3, R1, X2)",
+  "5": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)",
+  "6": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)",
+  "7": "C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)",
+  "8": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)"
+}

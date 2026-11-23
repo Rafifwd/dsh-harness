@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>graphify - graphify-out/graph.html</title>
+<script src="https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"
+        integrity="sha384-Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1"
+        crossorigin="anonymous"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f1a; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; height: 100vh; overflow: hidden; }
+  #graph { flex: 1; }
+  #sidebar { width: 280px; background: #1a1a2e; border-left: 1px solid #2a2a4e; display: flex; flex-direction: column; overflow: hidden; }
+  #search-wrap { padding: 12px; border-bottom: 1px solid #2a2a4e; }
+  #search { width: 100%; background: #0f0f1a; border: 1px solid #3a3a5e; color: #e0e0e0; padding: 7px 10px; border-radius: 6px; font-size: 13px; outline: none; }
+  #search:focus { border-color: #4E79A7; }
+  #search-results { max-height: 140px; overflow-y: auto; padding: 4px 12px; border-bottom: 1px solid #2a2a4e; display: none; }
+  .search-item { padding: 4px 6px; cursor: pointer; border-radius: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search-item:hover { background: #2a2a4e; }
+  #info-panel { padding: 14px; border-bottom: 1px solid #2a2a4e; min-height: 140px; }
+  #info-panel h3 { font-size: 13px; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+  #info-content { font-size: 13px; color: #ccc; line-height: 1.6; }
+  #info-content .field { margin-bottom: 5px; }
+  #info-content .field b { color: #e0e0e0; }
+  #info-content .empty { color: #555; font-style: italic; }
+  .neighbor-link { display: block; padding: 2px 6px; margin: 2px 0; border-radius: 3px; cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid #333; }
+  .neighbor-link:hover { background: #2a2a4e; }
+  #neighbors-list { max-height: 160px; overflow-y: auto; margin-top: 4px; }
+  #legend-wrap { flex: 1; overflow-y: auto; padding: 12px; }
+  #legend-wrap h3 { font-size: 13px; color: #aaa; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .legend-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .legend-item:hover { background: #2a2a4e; padding-left: 4px; }
+  .legend-item.dimmed { opacity: 0.35; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend-count { color: #666; font-size: 11px; }
+  #stats { padding: 10px 14px; border-top: 1px solid #2a2a4e; font-size: 11px; color: #555; }
+  #legend-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 0; }
+  #legend-controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: #aaa; user-select: none; }
+  #legend-controls label:hover { color: #e0e0e0; }
+  .legend-cb, #select-all-cb { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; border: 1.5px solid #3a3a5e; border-radius: 3px; background: #0f0f1a; cursor: pointer; position: relative; flex-shrink: 0; }
+  .legend-cb:checked, #select-all-cb:checked { background: #4E79A7; border-color: #4E79A7; }
+  .legend-cb:checked::after, #select-all-cb:checked::after { content: ''; position: absolute; left: 3.5px; top: 1px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #select-all-cb:indeterminate { background: #4E79A7; border-color: #4E79A7; }
+  #select-all-cb:indeterminate::after { content: ''; position: absolute; left: 2px; top: 5px; width: 8px; height: 2px; background: #fff; border: none; transform: none; }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+<div id="sidebar">
+  <div id="search-wrap">
+    <input id="search" type="text" placeholder="Search nodes..." autocomplete="off">
+    <div id="search-results"></div>
+  </div>
+  <div id="info-panel">
+    <h3>Node Info</h3>
+    <div id="info-content"><span class="empty">Click a node to inspect it</span></div>
+  </div>
+  <div id="legend-wrap">
+    <h3>Communities</h3>
+    <div id="legend-controls">
+      <label><input type="checkbox" id="select-all-cb" checked onchange="toggleAllCommunities(!this.checked)">Select All</label>
+    </div>
+    <div id="legend"></div>
+  </div>
+  <div id="stats">67 nodes &middot; 96 edges &middot; 9 communities</div>
+</div>
+<script>
+const RAW_NODES = [{"id": "T_definisi_harness", "label": "Definisi harness bagus", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "Definisi harness bagus", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/H1-definisi-harness-bagus.md", "file_type": "concept", "degree": 6}, {"id": "T_S1_prefix", "label": "S1 Prefix stabil", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 40.0, "font": {"size": 12, "color": "#ffffff"}, "title": "S1 Prefix stabil", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/H1-definisi-harness-bagus.md", "file_type": "concept", "degree": 7}, {"id": "T_S2_konteks", "label": "S2 Konteks tumbuh lambat", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "S2 Konteks tumbuh lambat", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/H1-definisi-harness-bagus.md", "file_type": "concept", "degree": 6}, {"id": "T_S3_gagal", "label": "S3 Kegagalan terlihat dan murah", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "S3 Kegagalan terlihat dan murah", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/H1-definisi-harness-bagus.md", "file_type": "concept", "degree": 3}, {"id": "T_S4_kebijakan", "label": "S4 Kebijakan tidak bisa dilewati", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "S4 Kebijakan tidak bisa dilewati", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/H1-definisi-harness-bagus.md", "file_type": "concept", "degree": 3}, {"id": "T_S4b_pasangan_prompt", "label": "S4b Guard wajib punya panduan korektif", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "S4b Guard wajib punya panduan korektif", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/O2-nilai-tool.md", "file_type": "concept", "degree": 4}, {"id": "T_S5_log", "label": "S5 Model-visible means logged", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "S5 Model-visible means logged", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/H1-definisi-harness-bagus.md", "file_type": "concept", "degree": 6}, {"id": "T_context_rot", "label": "Context rot & 4 kegagalan konteks (M1)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Context rot & 4 kegagalan konteks (M1)", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/M1-context-window-problem.md", "file_type": "concept", "degree": 1}, {"id": "T_M2_9keputusan", "label": "9 Keputusan desain harness (K1-K9)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "9 Keputusan desain harness (K1-K9)", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/M2-metode-harness.md", "file_type": "concept", "degree": 2}, {"id": "T_sintesis_11_6", "label": "Sintesis: 11 ditiru, 6 dihindari", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Sintesis: 11 ditiru, 6 dihindari", "community": 0, "community_name": "C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)", "source_file": "new/SINTESIS.md", "file_type": "concept", "degree": 1}, {"id": "D_cordis", "label": "Fondasi Cordis: efek reversibel & 5 dispatch", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Fondasi Cordis: efek reversibel & 5 dispatch", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D1-cordis-fondasi.md", "file_type": "concept", "degree": 2}, {"id": "D_microkernel", "label": "Mikro-kernel DSH: 109 service & 36 seam", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Mikro-kernel DSH: 109 service & 36 seam", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D2-arsitektur-microkernel.md", "file_type": "concept", "degree": 2}, {"id": "D_lifecycle", "label": "Agent lifecycle: turn, step, waterfall pre-step", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Agent lifecycle: turn, step, waterfall pre-step", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D3-agent-lifecycle.md", "file_type": "concept", "degree": 3}, {"id": "D_tool_pipeline", "label": "Pipeline tool 18 langkah & ToolGuard monotonik", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "Pipeline tool 18 langkah & ToolGuard monotonik", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D4-sistem-tool.md", "file_type": "concept", "degree": 4}, {"id": "D_session_log", "label": "Persistensi sesi: immutable generations & attempt", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Persistensi sesi: immutable generations & attempt", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D6-sesi-dan-persistensi.md", "file_type": "concept", "degree": 1}, {"id": "D_ext_points", "label": "20 Titik ekstensi & agent.inject()", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "20 Titik ekstensi & agent.inject()", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D7-permukaan-ekstensi.md", "file_type": "concept", "degree": 2}, {"id": "D_adr_rejected", "label": "8 ADR ditolak & disiplin 'What we give up'", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "8 ADR ditolak & disiplin 'What we give up'", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D8-adr-ditolak.md", "file_type": "concept", "degree": 1}, {"id": "D_verifikasi_kode", "label": "Verifikasi kode DSH: 32 SECTION_ORDERS", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Verifikasi kode DSH: 32 SECTION_ORDERS", "community": 1, "community_name": "C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)", "source_file": "new/D12-verifikasi-kode.md", "file_type": "concept", "degree": 2}, {"id": "D_prompt_assembly", "label": "PromptAssembly satu pintu & suffix volatil", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "PromptAssembly satu pintu & suffix volatil", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/D5-konteks-dan-compaction.md", "file_type": "concept", "degree": 6}, {"id": "D_compaction_repeat", "label": "Kelemahan compaction berulang & recallable-compaction", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Kelemahan compaction berulang & recallable-compaction", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/D9-adr-kunci.md", "file_type": "concept", "degree": 1}, {"id": "D_compaction_defaults", "label": "Default compaction 0,8/0,16 & Omitted.exact", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Default compaction 0,8/0,16 & Omitted.exact", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/D10-adr-arsip.md", "file_type": "concept", "degree": 1}, {"id": "D_plan_mode", "label": "Plan mode: PLAN_POLICY=500 & katalog tool tetap", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Plan mode: PLAN_POLICY=500 & katalog tool tetap", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/D11-plan-mode-terjawab.md", "file_type": "concept", "degree": 1}, {"id": "T_M4_pengukuran", "label": "Metode pengukuran 8 langkah (M4)", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "Metode pengukuran 8 langkah (M4)", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/M4-metode-pengukuran.md", "file_type": "concept", "degree": 4}, {"id": "A_hemat_945", "label": "Pangsa cache 97,6% -> hemat biaya 94,5%", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Pangsa cache 97,6% -> hemat biaya 94,5%", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/P1-pengukuran-nyata.md", "file_type": "concept", "degree": 1}, {"id": "A_break_212", "label": "Cache break 2,12% per step (lulus <3%)", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Cache break 2,12% per step (lulus <3%)", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/P1-pengukuran-nyata.md", "file_type": "concept", "degree": 3}, {"id": "A_g_2376", "label": "Pertumbuhan konteks median g = 2.376 token/step", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Pertumbuhan konteks median g = 2.376 token/step", "community": 2, "community_name": "C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)", "source_file": "new/P1-pengukuran-nyata.md", "file_type": "concept", "degree": 1}, {"id": "F_3loop", "label": "Tiga loop bawaan DSH: agent-loop, goal, ralph", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "Tiga loop bawaan DSH: agent-loop, goal, ralph", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/D13-loop-bawaan-dsh.md", "file_type": "concept", "degree": 6}, {"id": "F_goal_disarm", "label": "Goal activation fail-closed (disarm saat restart)", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Goal activation fail-closed (disarm saat restart)", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/D13-loop-bawaan-dsh.md", "file_type": "concept", "degree": 1}, {"id": "F_ralph_selfreport", "label": "Ralph mengandalkan self-report worker", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Ralph mengandalkan self-report worker", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/D13-loop-bawaan-dsh.md", "file_type": "concept", "degree": 2}, {"id": "F_no_stagnasi", "label": "Tidak ada deteksi stagnasi", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 31.4, "font": {"size": 12, "color": "#ffffff"}, "title": "Tidak ada deteksi stagnasi", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/D13-loop-bawaan-dsh.md", "file_type": "concept", "degree": 5}, {"id": "T_stopping_4sinyal", "label": "Empat sinyal terminasi loop", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "Empat sinyal terminasi loop", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/R2-loop-engineering.md", "file_type": "concept", "degree": 6}, {"id": "T_oracle_deterministik", "label": "Oracle deterministik", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Oracle deterministik", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/S2-sintesis-loop-graph-dsh.md", "file_type": "concept", "degree": 3}, {"id": "T_maker_checker", "label": "Maker/checker split", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Maker/checker split", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/R2-loop-engineering.md", "file_type": "concept", "degree": 3}, {"id": "A_mast_434", "label": "43,4% kegagalan dari loop/stopping/verifikasi", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "43,4% kegagalan dari loop/stopping/verifikasi", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/S2-sintesis-loop-graph-dsh.md", "file_type": "concept", "degree": 1}, {"id": "A_a16z_67", "label": "67% biaya hangus tanpa progres", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "67% biaya hangus tanpa progres", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/R2-loop-engineering.md", "file_type": "concept", "degree": 1}, {"id": "A_specbench_97_0", "label": "SpecBench: 97% visible vs 0% held-out (+28pp/10x)", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "SpecBench: 97% visible vs 0% held-out (+28pp/10x)", "community": 3, "community_name": "C3: Loop Engineering & Terminasi (D13, R2, S2)", "source_file": "new/R2-loop-engineering.md", "file_type": "concept", "degree": 3}, {"id": "T_M3_prediktor", "label": "Prediktor delegasi F1-F4 & kontrak 6-field (M3)", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Prediktor delegasi F1-F4 & kontrak 6-field (M3)", "community": 4, "community_name": "C4: Orkestrasi, Routing & Subagent (M3, R1, X2)", "source_file": "new/M3-metode-orkestrasi.md", "file_type": "concept", "degree": 2}, {"id": "T_R1_mahal_murah", "label": "Prinsip R1: Mahal memutuskan, murah mengerjakan", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 31.4, "font": {"size": 12, "color": "#ffffff"}, "title": "Prinsip R1: Mahal memutuskan, murah mengerjakan", "community": 4, "community_name": "C4: Orkestrasi, Routing & Subagent (M3, R1, X2)", "source_file": "new/R1-orchestrating-mahal-vs-murah.md", "file_type": "concept", "degree": 5}, {"id": "F_subagent_cache_isolated", "label": "Subagent DSH terisolasi -> cache induk aman", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Subagent DSH terisolasi -> cache induk aman", "community": 4, "community_name": "C4: Orkestrasi, Routing & Subagent (M3, R1, X2)", "source_file": "new/R1-orchestrating-mahal-vs-murah.md", "file_type": "concept", "degree": 2}, {"id": "A_biaya_induk_anak", "label": "Biaya korpus: Induk $127,03 vs Anak $34,25", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Biaya korpus: Induk $127,03 vs Anak $34,25", "community": 4, "community_name": "C4: Orkestrasi, Routing & Subagent (M3, R1, X2)", "source_file": "new/X2-orkestrasi-cakupan.md", "file_type": "concept", "degree": 2}, {"id": "T_R3_disambiguasi", "label": "Disambiguasi Graph Engineering: Workflow vs Memory", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Disambiguasi Graph Engineering: Workflow vs Memory", "community": 5, "community_name": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)", "source_file": "new/R3-graph-engineering.md", "file_type": "concept", "degree": 3}, {"id": "F_workflow_graf_kode", "label": "DSH workflow() = graf-sebagai-kode (pipeline/parallel)", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "DSH workflow() = graf-sebagai-kode (pipeline/parallel)", "community": 5, "community_name": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)", "source_file": "new/D13-loop-bawaan-dsh.md", "file_type": "concept", "degree": 2}, {"id": "A_graphrag_tradeoff", "label": "GraphRAG: +10,5pp multi-hop tapi 377x token/query", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "GraphRAG: +10,5pp multi-hop tapi 377x token/query", "community": 5, "community_name": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)", "source_file": "new/R3-graph-engineering.md", "file_type": "concept", "degree": 2}, {"id": "A_hop5_44", "label": "Bencana multi-hop: 5-hop @ 85% runtuh ke 44,4%", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Bencana multi-hop: 5-hop @ 85% runtuh ke 44,4%", "community": 5, "community_name": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)", "source_file": "new/R3-graph-engineering.md", "file_type": "concept", "degree": 2}, {"id": "T_V1_hollman_hierarki", "label": "Hierarki abstraksi Hollman: Tool -> Skill -> Subagent -> Hook", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 31.4, "font": {"size": 12, "color": "#ffffff"}, "title": "Hierarki abstraksi Hollman: Tool -> Skill -> Subagent -> Hook", "community": 5, "community_name": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)", "source_file": "new/V1-adaptasi-video-llm-usage.md", "file_type": "concept", "degree": 5}, {"id": "T_V1_mukta_dreaming", "label": "Mukta: Dreaming out-of-band & 4 guardrail memori", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "Mukta: Dreaming out-of-band & 4 guardrail memori", "community": 5, "community_name": "C5: Graph Engineering & Memory/Dreaming (R3, V1, G1)", "source_file": "new/V1-adaptasi-video-llm-usage.md", "file_type": "concept", "degree": 4}, {"id": "P_update_goal_190", "label": "update_goal 88,1% gagal (190x berulang di 1 sesi)", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "update_goal 88,1% gagal (190x berulang di 1 sesi)", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/P1-pengukuran-nyata.md", "file_type": "concept", "degree": 4}, {"id": "P_sia_sia_691", "label": "691 panggilan sia-sia di 68/813 sesi", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "691 panggilan sia-sia di 68/813 sesi", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/P0-RENCANA-guard-anti-pengulangan.md", "file_type": "concept", "degree": 3}, {"id": "P_policy_blindness_261", "label": "26,1% kegagalan tool (521/1.995) akibat buta aturan guard", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "26,1% kegagalan tool (521/1.995) akibat buta aturan guard", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/O2-nilai-tool.md", "file_type": "concept", "degree": 3}, {"id": "P_orkestrasi_rawan_69x", "label": "Tool orkestrasi 6,9x lebih rawan gagal (19,2% vs 2,8%)", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Tool orkestrasi 6,9x lebih rawan gagal (19,2% vs 2,8%)", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/X2-orkestrasi-cakupan.md", "file_type": "concept", "degree": 2}, {"id": "P_anak_model_mahal", "label": "45% anggaran sesi anak habis di model premium", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "45% anggaran sesi anak habis di model premium", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/X2-orkestrasi-cakupan.md", "file_type": "concept", "degree": 2}, {"id": "P_state_bocor_89x", "label": "routing-guard-state.json bocor 89x (57.026 entri)", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "routing-guard-state.json bocor 89x (57.026 entri)", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/O1-audit-optimasi.md", "file_type": "concept", "degree": 2}, {"id": "P_cold_turn_6pct", "label": "Cache dingin di 10 awal-turn >50k (6,1% biaya)", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Cache dingin di 10 awal-turn >50k (6,1% biaya)", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/O1-audit-optimasi.md", "file_type": "concept", "degree": 2}, {"id": "P_skill_injeksi_2030", "label": "Katalog skill disuntikkan 2.030x di user/message & AGENTS.md 14,4KB", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Katalog skill disuntikkan 2.030x di user/message & AGENTS.md 14,4KB", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/V1-adaptasi-video-llm-usage.md", "file_type": "concept", "degree": 1}, {"id": "P_ralph_unmounted", "label": "tool-ralph belum di-mount di profil dsh-tui", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "tool-ralph belum di-mount di profil dsh-tui", "community": 6, "community_name": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "source_file": "new/O1-audit-optimasi.md", "file_type": "concept", "degree": 2}, {"id": "X_foreman_mahal", "label": "Antitesis R1: Orkestrator bodoh/mahal merusak efisiensi", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Antitesis R1: Orkestrator bodoh/mahal merusak efisiensi", "community": 7, "community_name": "C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)", "source_file": "new/R1-orchestrating-mahal-vs-murah.md", "file_type": "concept", "degree": 1}, {"id": "X_cognitive_surrender", "label": "Antitesis R2: Cognitive surrender & comprehension debt", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Antitesis R2: Cognitive surrender & comprehension debt", "community": 7, "community_name": "C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)", "source_file": "new/R2-loop-engineering.md", "file_type": "concept", "degree": 1}, {"id": "X_koreksi_44tool", "label": "Koreksi O1: 44 tool TIDAK mubazir secara global (32/33 dipakai)", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 14.3, "font": {"size": 0, "color": "#ffffff"}, "title": "Koreksi O1: 44 tool TIDAK mubazir secara global (32/33 dipakai)", "community": 7, "community_name": "C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)", "source_file": "new/O1-audit-optimasi.md", "file_type": "concept", "degree": 1}, {"id": "X_koreksi_hash_arg", "label": "Koreksi P0: Guard gagal jika pakai hash argumen", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Koreksi P0: Guard gagal jika pakai hash argumen", "community": 7, "community_name": "C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)", "source_file": "new/P0-RENCANA-guard-anti-pengulangan.md", "file_type": "concept", "degree": 2}, {"id": "X_koreksi_aturan_prompt", "label": "Koreksi V1 atas X1: Jangan tumpuk semua aturan di prompt permanen", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Koreksi V1 atas X1: Jangan tumpuk semua aturan di prompt permanen", "community": 7, "community_name": "C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)", "source_file": "new/V1-adaptasi-video-llm-usage.md", "file_type": "concept", "degree": 3}, {"id": "R_X1_fase0_ukur", "label": "Fase 0: Diagnostik read-only (cold-turn, output size, hasil anak)", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "Fase 0: Diagnostik read-only (cold-turn, output size, hasil anak)", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/X1-urutan-eksekusi.md", "file_type": "concept", "degree": 4}, {"id": "R_X1_fase1_korektif", "label": "Fase 1: Pesan error korektif & disiplin routing subagent", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 35.7, "font": {"size": 12, "color": "#ffffff"}, "title": "Fase 1: Pesan error korektif & disiplin routing subagent", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/X1-urutan-eksekusi.md", "file_type": "concept", "degree": 6}, {"id": "R_P0_repeat_guard", "label": "P0 Guard anti-pengulangan", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 40.0, "font": {"size": 12, "color": "#ffffff"}, "title": "P0 Guard anti-pengulangan", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/P0-RENCANA-guard-anti-pengulangan.md", "file_type": "concept", "degree": 7}, {"id": "R_X1_fase3_state_cas", "label": "Fase 3: Dedup Map & concurrency hash pada routing-guard-state.json", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 18.6, "font": {"size": 12, "color": "#ffffff"}, "title": "Fase 3: Dedup Map & concurrency hash pada routing-guard-state.json", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/X1-urutan-eksekusi.md", "file_type": "concept", "degree": 2}, {"id": "R_V1_dreaming_pipeline", "label": "Fase 4: Pipeline 'Dreaming' batch mingguan DSH", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Fase 4: Pipeline 'Dreaming' batch mingguan DSH", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/V1-adaptasi-video-llm-usage.md", "file_type": "concept", "degree": 3}, {"id": "R_X1_fase5_ralph_uji", "label": "Fase 5: Mount tool-ralph & eksperimen A/B Ralph vs Goal", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 22.9, "font": {"size": 12, "color": "#ffffff"}, "title": "Fase 5: Mount tool-ralph & eksperimen A/B Ralph vs Goal", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/X1-urutan-eksekusi.md", "file_type": "concept", "degree": 3}, {"id": "R_sistem_graph_dsh", "label": "Fase 6: Integrasi Graphify & subgraf di user-suffix", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 27.1, "font": {"size": 12, "color": "#ffffff"}, "title": "Fase 6: Integrasi Graphify & subgraf di user-suffix", "community": 8, "community_name": "C8: Rencana Sistem & Urutan Eksekusi DSH (P0, X1, V1)", "source_file": "new/R3-graph-engineering.md", "file_type": "concept", "degree": 4}];
+const RAW_EDGES = [{"from": "T_S1_prefix", "to": "T_definisi_harness", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_S2_konteks", "to": "T_context_rot", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_S2_konteks", "to": "T_definisi_harness", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_S3_gagal", "to": "T_definisi_harness", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_S4_kebijakan", "to": "T_definisi_harness", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_S4b_pasangan_prompt", "to": "T_S4_kebijakan", "label": "extends", "title": "extends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_S5_log", "to": "T_definisi_harness", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_M2_9keputusan", "to": "T_definisi_harness", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_sintesis_11_6", "to": "T_M2_9keputusan", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_microkernel", "to": "D_cordis", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_lifecycle", "to": "D_cordis", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_lifecycle", "to": "T_S5_log", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_tool_pipeline", "to": "T_S3_gagal", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_tool_pipeline", "to": "T_S4_kebijakan", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_session_log", "to": "T_S5_log", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_ext_points", "to": "D_microkernel", "label": "extends", "title": "extends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_adr_rejected", "to": "T_S5_log", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_verifikasi_kode", "to": "D_prompt_assembly", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_verifikasi_kode", "to": "D_tool_pipeline", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_prompt_assembly", "to": "T_S1_prefix", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_compaction_repeat", "to": "D_prompt_assembly", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_compaction_defaults", "to": "T_S2_konteks", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "D_plan_mode", "to": "D_prompt_assembly", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_M4_pengukuran", "to": "T_S1_prefix", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_M4_pengukuran", "to": "T_S2_konteks", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_hemat_945", "to": "T_S1_prefix", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_break_212", "to": "D_prompt_assembly", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_break_212", "to": "T_S1_prefix", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_g_2376", "to": "T_S2_konteks", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_3loop", "to": "D_lifecycle", "label": "extends", "title": "extends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_goal_disarm", "to": "F_3loop", "label": "embeds", "title": "embeds [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_ralph_selfreport", "to": "F_3loop", "label": "embeds", "title": "embeds [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_ralph_selfreport", "to": "T_maker_checker", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_no_stagnasi", "to": "F_3loop", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_no_stagnasi", "to": "T_stopping_4sinyal", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_stopping_4sinyal", "to": "T_maker_checker", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_stopping_4sinyal", "to": "T_oracle_deterministik", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_mast_434", "to": "T_stopping_4sinyal", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_a16z_67", "to": "T_stopping_4sinyal", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_specbench_97_0", "to": "T_maker_checker", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_specbench_97_0", "to": "T_oracle_deterministik", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_R1_mahal_murah", "to": "T_M3_prediktor", "label": "extends", "title": "extends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_R1_mahal_murah", "to": "T_oracle_deterministik", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_subagent_cache_isolated", "to": "A_break_212", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_subagent_cache_isolated", "to": "T_S1_prefix", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_biaya_induk_anak", "to": "T_R1_mahal_murah", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "F_workflow_graf_kode", "to": "T_R3_disambiguasi", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_graphrag_tradeoff", "to": "T_R3_disambiguasi", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "A_hop5_44", "to": "T_R3_disambiguasi", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_V1_hollman_hierarki", "to": "D_ext_points", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_V1_hollman_hierarki", "to": "T_S2_konteks", "label": "extends", "title": "extends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "T_V1_mukta_dreaming", "to": "T_S5_log", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_update_goal_190", "to": "F_no_stagnasi", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_update_goal_190", "to": "T_S3_gagal", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_sia_sia_691", "to": "F_no_stagnasi", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_policy_blindness_261", "to": "T_S4b_pasangan_prompt", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_orkestrasi_rawan_69x", "to": "P_policy_blindness_261", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_orkestrasi_rawan_69x", "to": "T_M3_prediktor", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_anak_model_mahal", "to": "T_R1_mahal_murah", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_state_bocor_89x", "to": "T_V1_mukta_dreaming", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_cold_turn_6pct", "to": "T_S1_prefix", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_skill_injeksi_2030", "to": "T_V1_hollman_hierarki", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "P_ralph_unmounted", "to": "F_3loop", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "X_foreman_mahal", "to": "T_R1_mahal_murah", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "X_cognitive_surrender", "to": "T_stopping_4sinyal", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "X_koreksi_44tool", "to": "T_V1_hollman_hierarki", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "X_koreksi_hash_arg", "to": "P_update_goal_190", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "X_koreksi_aturan_prompt", "to": "T_S4b_pasangan_prompt", "label": "extends", "title": "extends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "X_koreksi_aturan_prompt", "to": "T_V1_hollman_hierarki", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase0_ukur", "to": "A_biaya_induk_anak", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase0_ukur", "to": "P_cold_turn_6pct", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase0_ukur", "to": "T_M4_pengukuran", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase1_korektif", "to": "P_anak_model_mahal", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase1_korektif", "to": "P_policy_blindness_261", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase1_korektif", "to": "R_X1_fase0_ukur", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase1_korektif", "to": "T_S4b_pasangan_prompt", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase1_korektif", "to": "X_koreksi_aturan_prompt", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "D_tool_pipeline", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "F_no_stagnasi", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "P_sia_sia_691", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "P_update_goal_190", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "R_X1_fase1_korektif", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "T_S5_log", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_P0_repeat_guard", "to": "X_koreksi_hash_arg", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase3_state_cas", "to": "P_state_bocor_89x", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase3_state_cas", "to": "T_V1_mukta_dreaming", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_V1_dreaming_pipeline", "to": "P_sia_sia_691", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_V1_dreaming_pipeline", "to": "T_M4_pengukuran", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_V1_dreaming_pipeline", "to": "T_V1_mukta_dreaming", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase5_ralph_uji", "to": "A_specbench_97_0", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase5_ralph_uji", "to": "F_3loop", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_X1_fase5_ralph_uji", "to": "P_ralph_unmounted", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_sistem_graph_dsh", "to": "A_graphrag_tradeoff", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_sistem_graph_dsh", "to": "A_hop5_44", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_sistem_graph_dsh", "to": "D_prompt_assembly", "label": "requires", "title": "requires [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "R_sistem_graph_dsh", "to": "F_workflow_graf_kode", "label": "uses", "title": "uses [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}];
+const LEGEND = [{"cid": 0, "color": "#4E79A7", "label": "C0: Fondasi Harness &amp; Prinsip (H1, M1, M2, SINTESIS)", "count": 10}, {"cid": 1, "color": "#F28E2B", "label": "C1: Mikro-kernel Cordis &amp; Lifecycle DSH (D1-D4, D6-D8, D12)", "count": 8}, {"cid": 2, "color": "#E15759", "label": "C2: Prompt Caching, Konteks &amp; Compaction (D5, D9-D11, M4, P1)", "count": 8}, {"cid": 3, "color": "#76B7B2", "label": "C3: Loop Engineering &amp; Terminasi (D13, R2, S2)", "count": 10}, {"cid": 4, "color": "#59A14F", "label": "C4: Orkestrasi, Routing &amp; Subagent (M3, R1, X2)", "count": 4}, {"cid": 5, "color": "#EDC948", "label": "C5: Graph Engineering &amp; Memory/Dreaming (R3, V1, G1)", "count": 6}, {"cid": 6, "color": "#B07AA1", "label": "C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)", "count": 9}, {"cid": 7, "color": "#FF9DA7", "label": "C7: Antitesis &amp; Koreksi Diri Empiris (README, R1-R3, O1, P0)", "count": 5}, {"cid": 8, "color": "#9C755F", "label": "C8: Rencana Sistem &amp; Urutan Eksekusi DSH (P0, X1, V1)", "count": 7}];
+
+// HTML-escape helper — prevents XSS when injecting graph data into innerHTML
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Build vis datasets
+const nodesDS = new vis.DataSet(RAW_NODES.map((n, i) => ({
+  id: n.id, label: n.label, color: n.color, size: n.size,
+  font: n.font, title: n.title,
+  // Fermat/golden-angle spiral seed positions (#3699): spreading nodes out
+  // before physics runs keeps avoidOverlap from computing near-zero-distance
+  // repulsion that blows the BarnesHut recursion into a stack overflow on large
+  // graphs. `i` is the map index — physics still settles small graphs identically.
+  x: 30 * Math.sqrt(i) * Math.cos(i * 2.4),
+  y: 30 * Math.sqrt(i) * Math.sin(i * 2.4),
+  _community: n.community, _community_name: n.community_name,
+  _source_file: n.source_file, _file_type: n.file_type, _degree: n.degree,
+})));
+
+const edgesDS = new vis.DataSet(RAW_EDGES.map((e, i) => ({
+  id: i, from: e.from, to: e.to,
+  label: '',
+  title: e.title,
+  dashes: e.dashes,
+  width: e.width,
+  color: e.color,
+  arrows: { to: { enabled: true, scaleFactor: 0.5 } },
+})));
+
+const container = document.getElementById('graph');
+const network = new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, {
+  physics: {
+    enabled: true,
+    solver: 'forceAtlas2Based',
+    forceAtlas2Based: {
+      gravitationalConstant: -60,
+      centralGravity: 0.005,
+      springLength: 120,
+      springConstant: 0.08,
+      damping: 0.4,
+      avoidOverlap: 0.8,
+    },
+    stabilization: { iterations: 200, fit: true },
+  },
+  interaction: {
+    hover: true,
+    tooltipDelay: 100,
+    hideEdgesOnDrag: true,
+    navigationButtons: false,
+    keyboard: false,
+  },
+  nodes: { shape: 'dot', borderWidth: 1.5 },
+  edges: { smooth: { type: 'continuous', roundness: 0.2 }, selectionWidth: 3 },
+});
+
+network.once('stabilizationIterationsDone', () => {
+  network.setOptions({ physics: { enabled: false } });
+});
+
+function showInfo(nodeId) {
+  const n = nodesDS.get(nodeId);
+  if (!n) return;
+  const neighborIds = network.getConnectedNodes(nodeId);
+  const neighborItems = neighborIds.map(nid => {
+    const nb = nodesDS.get(nid);
+    const color = nb ? nb.color.background : '#555';
+    return `<span class="neighbor-link" style="border-left-color:${esc(color)}" data-nid="${esc(nid)}">${esc(nb ? nb.label : nid)}</span>`;
+  }).join('');
+  document.getElementById('info-content').innerHTML = `
+    <div class="field"><b>${esc(n.label)}</b></div>
+    <div class="field">Type: ${esc(n._file_type || 'unknown')}</div>
+    <div class="field">Community: ${esc(n._community_name)}</div>
+    <div class="field">Source: ${esc(n._source_file || '-')}</div>
+    <div class="field">Degree: ${n._degree}</div>
+    ${neighborIds.length ? `<div class="field" style="margin-top:8px;color:#aaa;font-size:11px">Neighbors (${neighborIds.length})</div><div id="neighbors-list">${neighborItems}</div>` : ''}
+  `;
+}
+
+function focusNode(nodeId) {
+  network.focus(nodeId, { scale: 1.4, animation: true });
+  network.selectNodes([nodeId]);
+  showInfo(nodeId);
+}
+
+// Neighbor links use a data attribute + one delegated listener rather than an
+// inline onclick. A node id/label sourced from a document or a scraped URL
+// (graphify add) can contain a double-quote; dropping the stringified id
+// unescaped into a quoted onclick both broke every link and allowed a hostile
+// source to inject an event handler into the local report (stored XSS, #1838).
+// esc() on data-nid keeps the value inside the attribute; the listener reads it
+// back verbatim. Bound to document so it survives the innerHTML rebuild that
+// recreates #neighbors-list on each showInfo().
+document.addEventListener('click', e => {
+  const el = e.target.closest('.neighbor-link');
+  if (el && el.dataset.nid !== undefined) focusNode(el.dataset.nid);
+});
+
+// Track hovered node — hover detection is more reliable than click params
+let hoveredNodeId = null;
+network.on('hoverNode', params => {
+  hoveredNodeId = params.node;
+  container.style.cursor = 'pointer';
+});
+network.on('blurNode', () => {
+  hoveredNodeId = null;
+  container.style.cursor = 'default';
+});
+container.addEventListener('click', () => {
+  if (hoveredNodeId !== null) {
+    showInfo(hoveredNodeId);
+    network.selectNodes([hoveredNodeId]);
+  }
+});
+network.on('click', params => {
+  if (params.nodes.length > 0) {
+    showInfo(params.nodes[0]);
+  } else if (hoveredNodeId === null) {
+    document.getElementById('info-content').innerHTML = '<span class="empty">Click a node to inspect it</span>';
+  }
+});
+
+const searchInput = document.getElementById('search');
+const searchResults = document.getElementById('search-results');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase().trim();
+  searchResults.innerHTML = '';
+  if (!q) { searchResults.style.display = 'none'; return; }
+  const matches = RAW_NODES.filter(n => n.label.toLowerCase().includes(q)).slice(0, 20);
+  if (!matches.length) { searchResults.style.display = 'none'; return; }
+  searchResults.style.display = 'block';
+  matches.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'search-item';
+    el.textContent = n.label;
+    el.style.borderLeft = `3px solid ${n.color.background}`;
+    el.style.paddingLeft = '8px';
+    el.onclick = () => {
+      network.focus(n.id, { scale: 1.5, animation: true });
+      network.selectNodes([n.id]);
+      showInfo(n.id);
+      searchResults.style.display = 'none';
+      searchInput.value = '';
+    };
+    searchResults.appendChild(el);
+  });
+});
+document.addEventListener('click', e => {
+  if (!searchResults.contains(e.target) && e.target !== searchInput)
+    searchResults.style.display = 'none';
+});
+
+const hiddenCommunities = new Set();
+
+const selectAllCb = document.getElementById('select-all-cb');
+
+function updateSelectAllState() {
+  const total = LEGEND.length;
+  const hidden = hiddenCommunities.size;
+  selectAllCb.checked = hidden === 0;
+  selectAllCb.indeterminate = hidden > 0 && hidden < total;
+}
+
+function toggleAllCommunities(hide) {
+  document.querySelectorAll('.legend-item').forEach(item => {
+    hide ? item.classList.add('dimmed') : item.classList.remove('dimmed');
+  });
+  document.querySelectorAll('.legend-cb').forEach(cb => {
+    cb.checked = !hide;
+  });
+  LEGEND.forEach(c => {
+    if (hide) hiddenCommunities.add(c.cid); else hiddenCommunities.delete(c.cid);
+  });
+  const updates = RAW_NODES.map(n => ({ id: n.id, hidden: hide }));
+  nodesDS.update(updates);
+  updateSelectAllState();
+}
+
+const legendEl = document.getElementById('legend');
+LEGEND.forEach(c => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.className = 'legend-cb';
+  cb.checked = true;
+  cb.addEventListener('change', (e) => {
+    e.stopPropagation();
+    if (cb.checked) {
+      hiddenCommunities.delete(c.cid);
+      item.classList.remove('dimmed');
+    } else {
+      hiddenCommunities.add(c.cid);
+      item.classList.add('dimmed');
+    }
+    const updates = RAW_NODES
+      .filter(n => n.community === c.cid)
+      .map(n => ({ id: n.id, hidden: !cb.checked }));
+    nodesDS.update(updates);
+    updateSelectAllState();
+  });
+  item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
+    <span class="legend-label">${c.label}</span>
+    <span class="legend-count">${c.count}</span>`;
+  item.prepend(cb);
+  item.onclick = (e) => {
+    if (e.target === cb) return;
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change'));
+  };
+  legendEl.appendChild(item);
+});
+</script>
+<script>
+// Render hyperedges as shaded regions
+const hyperedges = [{"id": "h_rantai_stagnasi", "label": "Rantai Stagnasi Loop -> Guard P0", "nodes": ["F_no_stagnasi", "P_update_goal_190", "P_sia_sia_691", "X_koreksi_hash_arg", "R_P0_repeat_guard"], "relation": "kelompok"}, {"id": "h_rantai_s4b_hollman", "label": "Rantai Kebijakan Tak Diketahui -> Feedback On-Demand", "nodes": ["T_S4_kebijakan", "T_S4b_pasangan_prompt", "T_V1_hollman_hierarki", "P_policy_blindness_261", "X_koreksi_aturan_prompt", "R_X1_fase1_korektif"], "relation": "kelompok"}, {"id": "h_rantai_orkestrasi", "label": "Rantai Ekonomi & Reliabilitas Orkestrasi", "nodes": ["T_M3_prediktor", "T_R1_mahal_murah", "F_subagent_cache_isolated", "A_biaya_induk_anak", "P_orkestrasi_rawan_69x", "P_anak_model_mahal", "X_foreman_mahal"], "relation": "kelompok"}, {"id": "h_rantai_cache_konteks", "label": "Rantai Stabilitas Cache & Pertumbuhan Konteks", "nodes": ["T_S1_prefix", "T_S2_konteks", "D_prompt_assembly", "D_compaction_repeat", "A_hemat_945", "A_break_212", "A_g_2376", "P_cold_turn_6pct", "P_skill_injeksi_2030"], "relation": "kelompok"}, {"id": "h_rantai_verifikasi", "label": "Rantai Oracle Deterministik & Anti Reward-Hacking", "nodes": ["T_oracle_deterministik", "T_maker_checker", "T_stopping_4sinyal", "F_ralph_selfreport", "A_mast_434", "A_specbench_97_0", "R_X1_fase5_ralph_uji"], "relation": "kelompok"}, {"id": "h_rantai_dreaming_state", "label": "Rantai Memori Lintas-Sesi & Dreaming", "nodes": ["T_S5_log", "D_session_log", "T_V1_mukta_dreaming", "P_state_bocor_89x", "R_X1_fase3_state_cas", "R_V1_dreaming_pipeline"], "relation": "kelompok"}, {"id": "h_rantai_graph_dsh", "label": "Rantai Graph Engineering di DSH", "nodes": ["T_R3_disambiguasi", "F_workflow_graf_kode", "A_graphrag_tradeoff", "A_hop5_44", "R_sistem_graph_dsh"], "relation": "kelompok"}];
+// afterDrawing passes ctx already transformed to network coordinate space.
+// Draw node positions raw — no manual pan/zoom/DPR math needed.
+
+// Andrew's monotone chain. Returns the hull in counter-clockwise order, which
+// is what the perimeter must be traced in. Collinear and duplicate points
+// collapse to the extremes, so degenerate member sets render as a segment
+// rather than a zero-area crossed path.
+function convexHull(pts) {
+    const p = pts.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    if (p.length < 3) return p;
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const build = seq => {
+        const out = [];
+        for (const q of seq) {
+            while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
+            out.push(q);
+        }
+        out.pop();
+        return out;
+    };
+    const hull = build(p).concat(build(p.slice().reverse()));
+    return hull.length >= 3 ? hull : p;
+}
+network.on('afterDrawing', function(ctx) {
+    hyperedges.forEach(h => {
+        const positions = h.nodes
+            .map(nid => network.getPositions([nid])[nid])
+            .filter(p => p !== undefined);
+        if (positions.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#6366f1';
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // Centroid and expanded hull in network coordinates.
+        // The perimeter must follow hull order, not h.nodes order: tracing the
+        // raw member order self-intersects whenever the layout does not happen
+        // to place members in angular order, filling as crossed wedges.
+        const cx = positions.reduce((s, p) => s + p.x, 0) / positions.length;
+        const cy = positions.reduce((s, p) => s + p.y, 0) / positions.length;
+        const hull = convexHull(positions);
+        const expanded = hull.map(p => ({
+            x: cx + (p.x - cx) * 1.15,
+            y: cy + (p.y - cy) * 1.15
+        }));
+        ctx.moveTo(expanded[0].x, expanded[0].y);
+        expanded.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
+        // Label
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(h.label, cx, cy - 5);
+        ctx.restore();
+    });
+});
+</script>
+</body>
+</html>

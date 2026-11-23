@@ -1,0 +1,246 @@
+{
+  "communities": {
+    "0": [
+      "T_definisi_harness",
+      "T_S1_prefix",
+      "T_S2_konteks",
+      "T_S3_gagal",
+      "T_S4_kebijakan",
+      "T_S4b_pasangan_prompt",
+      "T_S5_log",
+      "T_context_rot",
+      "T_M2_9keputusan",
+      "T_sintesis_11_6"
+    ],
+    "1": [
+      "D_cordis",
+      "D_microkernel",
+      "D_lifecycle",
+      "D_tool_pipeline",
+      "D_session_log",
+      "D_ext_points",
+      "D_adr_rejected",
+      "D_verifikasi_kode"
+    ],
+    "2": [
+      "D_prompt_assembly",
+      "D_compaction_repeat",
+      "D_compaction_defaults",
+      "D_plan_mode",
+      "T_M4_pengukuran",
+      "A_hemat_945",
+      "A_break_212",
+      "A_g_2376"
+    ],
+    "3": [
+      "F_3loop",
+      "F_goal_disarm",
+      "F_ralph_selfreport",
+      "F_no_stagnasi",
+      "T_stopping_4sinyal",
+      "T_oracle_deterministik",
+      "T_maker_checker",
+      "A_mast_434",
+      "A_a16z_67",
+      "A_specbench_97_0"
+    ],
+    "4": [
+      "T_M3_prediktor",
+      "T_R1_mahal_murah",
+      "F_subagent_cache_isolated",
+      "A_biaya_induk_anak"
+    ],
+    "5": [
+      "T_R3_disambiguasi",
+      "F_workflow_graf_kode",
+      "A_graphrag_tradeoff",
+      "A_hop5_44",
+      "T_V1_hollman_hierarki",
+      "T_V1_mukta_dreaming"
+    ],
+    "6": [
+      "P_update_goal_190",
+      "P_sia_sia_691",
+      "P_policy_blindness_261",
+      "P_orkestrasi_rawan_69x",
+      "P_anak_model_mahal",
+      "P_state_bocor_89x",
+      "P_cold_turn_6pct",
+      "P_skill_injeksi_2030",
+      "P_ralph_unmounted"
+    ],
+    "7": [
+      "X_foreman_mahal",
+      "X_cognitive_surrender",
+      "X_koreksi_44tool",
+      "X_koreksi_hash_arg",
+      "X_koreksi_aturan_prompt"
+    ],
+    "8": [
+      "R_X1_fase0_ukur",
+      "R_X1_fase1_korektif",
+      "R_P0_repeat_guard",
+      "R_X1_fase3_state_cas",
+      "R_V1_dreaming_pipeline",
+      "R_X1_fase5_ralph_uji",
+      "R_sistem_graph_dsh"
+    ]
+  },
+  "cohesion": {
+    "0": 0.2,
+    "1": 0.14285714285714285,
+    "2": 0.10714285714285714,
+    "3": 0.24444444444444444,
+    "4": 0.3333333333333333,
+    "5": 0.2,
+    "6": 0.027777777777777776,
+    "7": 0.0,
+    "8": 0.09523809523809523
+  },
+  "gods": [
+    {
+      "id": "T_S1_prefix",
+      "label": "S1 Prefix stabil",
+      "degree": 7
+    },
+    {
+      "id": "R_P0_repeat_guard",
+      "label": "P0 Guard anti-pengulangan",
+      "degree": 7
+    },
+    {
+      "id": "T_definisi_harness",
+      "label": "Definisi harness bagus",
+      "degree": 6
+    },
+    {
+      "id": "T_S2_konteks",
+      "label": "S2 Konteks tumbuh lambat",
+      "degree": 6
+    },
+    {
+      "id": "T_S5_log",
+      "label": "S5 Model-visible means logged",
+      "degree": 6
+    },
+    {
+      "id": "D_prompt_assembly",
+      "label": "PromptAssembly satu pintu & suffix volatil",
+      "degree": 6
+    },
+    {
+      "id": "F_3loop",
+      "label": "Tiga loop bawaan DSH: agent-loop, goal, ralph",
+      "degree": 6
+    },
+    {
+      "id": "T_stopping_4sinyal",
+      "label": "Empat sinyal terminasi loop",
+      "degree": 6
+    },
+    {
+      "id": "R_X1_fase1_korektif",
+      "label": "Fase 1: Pesan error korektif & disiplin routing subagent",
+      "degree": 6
+    },
+    {
+      "id": "F_no_stagnasi",
+      "label": "Tidak ada deteksi stagnasi",
+      "degree": 5
+    }
+  ],
+  "surprises": [
+    {
+      "source": "Persistensi sesi: immutable generations & attempt",
+      "target": "S5 Model-visible means logged",
+      "source_files": [
+        "new/D6-sesi-dan-persistensi.md",
+        "new/H1-definisi-harness-bagus.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "implements",
+      "why": "bridges separate communities; peripheral node `Persistensi sesi: immutable generations & attempt` unexpectedly reaches hub `S5 Model-visible means logged`"
+    },
+    {
+      "source": "8 ADR ditolak & disiplin 'What we give up'",
+      "target": "S5 Model-visible means logged",
+      "source_files": [
+        "new/D8-adr-ditolak.md",
+        "new/H1-definisi-harness-bagus.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "requires",
+      "why": "bridges separate communities; peripheral node `8 ADR ditolak & disiplin 'What we give up'` unexpectedly reaches hub `S5 Model-visible means logged`"
+    },
+    {
+      "source": "Verifikasi kode DSH: 32 SECTION_ORDERS",
+      "target": "PromptAssembly satu pintu & suffix volatil",
+      "source_files": [
+        "new/D12-verifikasi-kode.md",
+        "new/D5-konteks-dan-compaction.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "references",
+      "why": "bridges separate communities; peripheral node `Verifikasi kode DSH: 32 SECTION_ORDERS` unexpectedly reaches hub `PromptAssembly satu pintu & suffix volatil`"
+    },
+    {
+      "source": "Default compaction 0,8/0,16 & Omitted.exact",
+      "target": "S2 Konteks tumbuh lambat",
+      "source_files": [
+        "new/D10-adr-arsip.md",
+        "new/H1-definisi-harness-bagus.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "implements",
+      "why": "bridges separate communities; peripheral node `Default compaction 0,8/0,16 & Omitted.exact` unexpectedly reaches hub `S2 Konteks tumbuh lambat`"
+    },
+    {
+      "source": "Pangsa cache 97,6% -> hemat biaya 94,5%",
+      "target": "S1 Prefix stabil",
+      "source_files": [
+        "new/P1-pengukuran-nyata.md",
+        "new/H1-definisi-harness-bagus.md"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "references",
+      "why": "bridges separate communities; peripheral node `Pangsa cache 97,6% -> hemat biaya 94,5%` unexpectedly reaches hub `S1 Prefix stabil`"
+    }
+  ],
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `Tiga loop bawaan DSH: agent-loop, goal, ralph` connect `C3: Loop Engineering & Terminasi (D13, R2, S2)` to `C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)`?",
+      "why": "High betweenness centrality (0.008) - this node is a cross-community bridge."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `Agent lifecycle: turn, step, waterfall pre-step` connect `C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)` to `C0: Fondasi Harness & Prinsip (H1, M1, M2, SINTESIS)`?",
+      "why": "High betweenness centrality (0.006) - this node is a cross-community bridge."
+    },
+    {
+      "type": "isolated_nodes",
+      "question": "What connects `Context rot & 4 kegagalan konteks (M1)`, `Sintesis: 11 ditiru, 6 dihindari`, `Persistensi sesi: immutable generations & attempt` to the rest of the system?",
+      "why": "16 weakly-connected nodes found - possible documentation gaps or missing edges."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `C1: Mikro-kernel Cordis & Lifecycle DSH (D1-D4, D6-D8, D12)` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `C2: Prompt Caching, Konteks & Compaction (D5, D9-D11, M4, P1)` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.10714285714285714 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `C6: Masalah Terukur di Mesin Ini (P1, O1, O2, X2, V1)` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.027777777777777776 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `C7: Antitesis & Koreksi Diri Empiris (README, R1-R3, O1, P0)` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.0 - nodes in this community are weakly interconnected."
+    }
+  ]
+}
