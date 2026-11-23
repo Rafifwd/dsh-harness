@@ -1,0 +1,8 @@
+{
+  "profile": "default",
+  "pools": {
+    "opencode-free": false,
+    "biasa": false
+  },
+  "delegation": "auto"
+}
