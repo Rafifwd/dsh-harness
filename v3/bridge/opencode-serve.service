@@ -1,0 +1,39 @@
+# systemd user unit for the persistent OpenCode daemon.
+#
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp opencode-serve.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now opencode-serve
+#
+# Why a service and not a background process: a DSH agent session runs inside a
+# sandbox with --die-with-parent and a private /tmp, so a daemon started from
+# inside a tool call dies when that call ends. The daemon must outlive the agent.
+
+[Unit]
+Description=OpenCode headless server (persistent backend for ocp/* routes)
+After=network.target
+
+[Service]
+Type=simple
+# Port must match OCP_SERVER_URL used by the bridge (default 4097).
+ExecStart=%h/.opencode/bin/opencode serve --port 4097 --hostname 127.0.0.1
+Restart=on-failure
+RestartSec=3
+# The daemon writes logs and session state under its data dir; keep HOME real so
+# auth.json resolves. Do NOT point these at a tmpfs or auth is lost on restart.
+Environment=HOME=%h
+# Uncomment and set to protect the server with basic auth:
+# Environment=OPENCODE_SERVER_PASSWORD=change-me
+# Keep the server off every interface except loopback.
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+# Modest hardening: the daemon needs its own data dir, so it cannot be fully
+# read-only, but it has no business touching the rest of the home directory
+# beyond the paths it owns.
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

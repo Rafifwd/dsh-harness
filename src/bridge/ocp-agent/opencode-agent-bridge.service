@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenCode Agent Bridge (tool-capable, sandboxed)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/opencode-proxy/opencode_agent_bridge.py
+Restart=on-failure
+RestartSec=5
+Environment=HOME=%h
+Environment=OPENCODE_AGENT_PORT=8879
+Environment=OPENCODE_AGENT_ROOT=%h/Projects
+
+[Install]
+WantedBy=default.target
