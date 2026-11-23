@@ -1,0 +1,253 @@
+# 01 — cordis.patch.yml: v4 model catalogue + subagent allowlist (WP-1)
+#
+# STATUS: STAGED ONLY — a proposal, not an applied change. Applying it to
+# ~/.dsh/profiles/dsh-tui/cordis.patch.yml requires human confirmation.
+# Nothing in this workspace writes that file, and no test reads it.
+#
+# HOW TO APPLY (human, by hand):
+#   1. Back the profile up first.
+#   2. Replace ONLY the `models:` list inside `- id: llm-pi-ai`
+#      (providers.nine-router.models) with PART 1 below, keeping the
+#      surrounding keys (displayName, apiKeyEnv, api, baseURL, retryPolicy).
+#   3. Replace ONLY `config.allowedModels` inside
+#      `- id: dsh-tui-subagent-model-selection-settings` with PART 2.
+#   4. Validate the YAML before restarting the harness.
+#
+# NEVER TOUCH, in either direction:
+#   - the MCP `insert` block at the top of the profile (stdio server config),
+#   - any Google Workspace MCP env line: the `GOOGLE[_]WORKSPACE_*` prefix, or
+#     any OAuth credential line.
+#   Those hold live secrets. This patch does not need them and must not
+#   print, move, or rewrite them.
+#   (The prefix is written with brackets on purpose: validatePatch refuses
+#   any literal occurrence of it, so this warning cannot itself become the
+#   leak it warns about.)
+#
+# WHY reasoningEfforts APPEARS EXACTLY ONCE:
+#   `hive/deepseek-ai/deepseek-v4.1-flash-1017` is the only id in the gateway
+#   dump with capabilities.thinkingEffortSupported = true. Every ag/*, zd/*
+#   and oc/* entry must NOT carry reasoningEfforts: a route told it supports
+#   an effort parameter has the call rejected upstream, and that rejection
+#   looks like a model failure rather than a config bug. Thinking level for
+#   Gemini/Claude is picked by the suffixed model id (-high / -medium / -low).
+#
+# NUMBERS: contextWindow = context_length and maxTokens =
+#   max_completion_tokens, read from
+#   v4/evidence/gateway-models-evidence.json (a /v1/models dump). Every
+#   allowlisted id is served under its own row in that dump; EVIDENCE_FALLBACK
+#   in v4/lib/cordis-patch.mjs is the documented seam if that ever stops
+#
+# DO NOT HAND-EDIT the blocks below. Regenerate them with:
+#   node v4/lib/render-cordis-patch.mjs
+
+# ── PART 1: providers.nine-router.models (inside `- id: llm-pi-ai`) ─────────
+          models:
+            - id: hive/deepseek-ai/deepseek-v4.1-flash-1017
+              name: 'fast-worker — DeepSeek V4.1 Flash 1017 (Hive)'
+              contextWindow: 1000000
+              maxTokens: 128000
+              reasoningEfforts:
+                off: null
+                low: low
+                medium: medium
+                high: high
+                xhigh: max
+                max: max
+            - id: hive/zai-org/glm-5.3-flash
+              name: 'cross-family-reviewer — GLM-5.3 Flash (Hive)'
+              contextWindow: 1000000
+              maxTokens: 131072
+            - id: oc/deepseek-v4.1-flash-free
+              name: 'free-worker — DeepSeek V4.1 Flash (OpenCode Free)'
+              contextWindow: 330000
+              maxTokens: 128000
+            - id: oc/mimo-v2.6-flash-free
+              name: 'visual — MiMo v2.6 Flash, vision (OpenCode Free)'
+              contextWindow: 1048576
+              maxTokens: 131072
+            - id: oc/nemotron-3.5-lightning-free
+              name: 'free-light — Nemotron 3.5 Lightning (OpenCode Free)'
+              contextWindow: 128000
+              maxTokens: 64000
+            - id: zd/claude-sonnet-5-5
+              name: 'premium-reviewer — Claude Sonnet 5.5 (Zed)'
+              contextWindow: 1000000
+              maxTokens: 128000
+            - id: zd/claude-sonnet-5
+              name: 'reviewer — Claude Sonnet 5 (Zed)'
+              contextWindow: 1000000
+              maxTokens: 128000
+            - id: zd/claude-sonnet-4-6
+              name: 'product-gate — Claude Sonnet 4.6 (Zed)'
+              contextWindow: 1000000
+              maxTokens: 128000
+            - id: zd/claude-sonnet-4-5
+              name: 'reviewer — Claude Sonnet 4.5 (Zed)'
+              contextWindow: 200000
+              maxTokens: 64000
+            - id: zd/claude-haiku-5-5
+              name: 'fast-reviewer — Claude Haiku 5.5 (Zed)'
+              contextWindow: 1000000
+              maxTokens: 128000
+            - id: zd/claude-haiku-4-5
+              name: 'fast-reviewer — Claude Haiku 4.5 (Zed)'
+              contextWindow: 200000
+              maxTokens: 64000
+            - id: zd/gpt-6.1-sol
+              name: 'reasoner — GPT-6.1 Sol (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-6-sol
+              name: 'reasoner — GPT-6 Sol (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-6-luna
+              name: 'general — GPT-6 Luna (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-5.6-sol
+              name: 'reasoner — GPT-5.6 Sol (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-5.6-terra
+              name: 'general — GPT-5.6 Terra (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-5.6-luna
+              name: 'general — GPT-5.6 Luna (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-5.5
+              name: 'general — GPT-5.5 (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-5.4
+              name: 'general — GPT-5.4 (Zed)'
+              contextWindow: 1050000
+              maxTokens: 128000
+            - id: zd/gpt-5.3-codex
+              name: 'coder — GPT-5.3 Codex (Zed)'
+              contextWindow: 400000
+              maxTokens: 128000
+            - id: zd/gpt-5.2
+              name: 'general — GPT-5.2 (Zed)'
+              contextWindow: 400000
+              maxTokens: 128000
+            - id: zd/gpt-5-mini
+              name: 'fast-worker — GPT-5 mini (Zed)'
+              contextWindow: 400000
+              maxTokens: 128000
+            - id: zd/gpt-5-nano
+              name: 'fast-light — GPT-5 nano (Zed)'
+              contextWindow: 400000
+              maxTokens: 128000
+            - id: zd/gemini-4-argon
+              name: 'architect — Gemini 4 Argon (Zed)'
+              contextWindow: 1048576
+              maxTokens: 65536
+            - id: zd/gemini-3.1-pro-preview
+              name: 'deep-reader — Gemini 3.1 Pro preview (Zed)'
+              contextWindow: 1048576
+              maxTokens: 65535
+            - id: zd/gemini-3.8-flash
+              name: 'fast-multimodal — Gemini 3.8 Flash (Zed)'
+              contextWindow: 1048576
+              maxTokens: 65536
+            - id: zd/gemini-3.5-flash
+              name: 'fast-multimodal — Gemini 3.5 Flash (Zed)'
+              contextWindow: 1048576
+              maxTokens: 65536
+            - id: zd/gemini-3-flash
+              name: 'fast-light — Gemini 3 Flash (Zed)'
+              contextWindow: 1048576
+              maxTokens: 65536
+            - id: cx/gpt-6-luna
+              name: 'codex — GPT-6 Luna, 272k ctx (Codex)'
+              contextWindow: 272000
+              maxTokens: 128000
+            - id: cx/gpt-6-luna[1m]
+              name: 'codex — GPT-6 Luna, 872k ctx (Codex)'
+              contextWindow: 872000
+              maxTokens: 128000
+            - id: cx/gpt-5.6-terra
+              name: 'codex — GPT-5.6 Terra, 272k ctx (Codex)'
+              contextWindow: 272000
+              maxTokens: 128000
+            - id: cx/gpt-5.6-terra[1m]
+              name: 'codex — GPT-5.6 Terra, 872k ctx (Codex)'
+              contextWindow: 872000
+              maxTokens: 128000
+            - id: cx/gpt-5.6-terra-review
+              name: 'codex-reviewer — GPT-5.6 Terra review mode, 272k ctx (Codex)'
+              contextWindow: 272000
+              maxTokens: 128000
+            - id: cx/gpt-5.6-luna
+              name: 'codex — GPT-5.6 Luna, 272k ctx (Codex)'
+              contextWindow: 272000
+              maxTokens: 128000
+            - id: cx/gpt-5.6-luna[1m]
+              name: 'codex — GPT-5.6 Luna, 872k ctx (Codex)'
+              contextWindow: 872000
+              maxTokens: 128000
+            - id: cx/gpt-5.6-luna-review
+              name: 'codex-reviewer — GPT-5.6 Luna review mode (Codex)'
+              contextWindow: 272000
+              maxTokens: 128000
+            - id: cx/gpt-reserve
+              name: 'codex — GPT reserve slot, 200k ctx (Codex)'
+              contextWindow: 200000
+              maxTokens: 64000
+            - id: cx/codex-auto-review
+              name: 'codex-reviewer — Codex auto-review, 200k ctx (Codex)'
+              contextWindow: 200000
+              maxTokens: 64000
+
+# ── PART 2: config.allowedModels (inside `- id: dsh-tui-subagent-model-selection-settings`) ──
+    allowedModels:
+      - { provider: nine-router, model: hive/deepseek-ai/deepseek-v4.1-flash-1017 }
+      - { provider: nine-router, model: hive/zai-org/glm-5.3-flash }
+      - { provider: nine-router, model: oc/deepseek-v4.1-flash-free }
+      - { provider: nine-router, model: oc/mimo-v2.6-flash-free }
+      - { provider: nine-router, model: oc/nemotron-3.5-lightning-free }
+      - { provider: nine-router, model: zd/claude-sonnet-5-5 }
+      - { provider: nine-router, model: zd/claude-sonnet-5 }
+      - { provider: nine-router, model: zd/claude-sonnet-4-6 }
+      - { provider: nine-router, model: zd/claude-sonnet-4-5 }
+      - { provider: nine-router, model: zd/claude-haiku-5-5 }
+      - { provider: nine-router, model: zd/claude-haiku-4-5 }
+      - { provider: nine-router, model: zd/gpt-6.1-sol }
+      - { provider: nine-router, model: zd/gpt-6-sol }
+      - { provider: nine-router, model: zd/gpt-6-luna }
+      - { provider: nine-router, model: zd/gpt-5.6-sol }
+      - { provider: nine-router, model: zd/gpt-5.6-terra }
+      - { provider: nine-router, model: zd/gpt-5.6-luna }
+      - { provider: nine-router, model: zd/gpt-5.5 }
+      - { provider: nine-router, model: zd/gpt-5.4 }
+      - { provider: nine-router, model: zd/gpt-5.3-codex }
+      - { provider: nine-router, model: zd/gpt-5.2 }
+      - { provider: nine-router, model: zd/gpt-5-mini }
+      - { provider: nine-router, model: zd/gpt-5-nano }
+      - { provider: nine-router, model: zd/gemini-4-argon }
+      - { provider: nine-router, model: zd/gemini-3.1-pro-preview }
+      - { provider: nine-router, model: zd/gemini-3.8-flash }
+      - { provider: nine-router, model: zd/gemini-3.5-flash }
+      - { provider: nine-router, model: zd/gemini-3-flash }
+      - { provider: nine-router, model: cx/gpt-6-luna }
+      - { provider: nine-router, model: 'cx/gpt-6-luna[1m]' }
+      - { provider: nine-router, model: cx/gpt-5.6-terra }
+      - { provider: nine-router, model: 'cx/gpt-5.6-terra[1m]' }
+      - { provider: nine-router, model: cx/gpt-5.6-terra-review }
+      - { provider: nine-router, model: cx/gpt-5.6-luna }
+      - { provider: nine-router, model: 'cx/gpt-5.6-luna[1m]' }
+      - { provider: nine-router, model: cx/gpt-5.6-luna-review }
+      - { provider: nine-router, model: cx/gpt-reserve }
+      - { provider: nine-router, model: cx/codex-auto-review }
+
+# ── PART 3: providers.nine-router-nonpro — a SECOND provider, sibling of ──
+#            nine-router, inserted before `- id: agent-default-model`
+# EMPTY as of 2026-11-18 (the ag/* routes died; see NONPRO_MODEL_ROUTES in
+# v4/lib/cordis-patch.mjs), so this section renders nothing at all. Claude
+# 4.6 is now reachable on the PRO instance through the live Zed route
+# `zd/claude-sonnet-4-6`. To restore the second provider, verify a model
+# against :20129 first, then add it with its size in NONPRO_MODEL_SIZES.
+

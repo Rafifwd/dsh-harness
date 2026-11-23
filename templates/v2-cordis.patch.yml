@@ -1,0 +1,57 @@
+# Legacy V2 Cordis Patch Reference Template (retained for test compatibility; active V4 model patch uses v4/lib/render-cordis-patch.mjs)
+- id: dsh-tui-subagent-model-selection-settings
+  config:
+    enabled: true
+    allowedModels:
+      # --- workhorse + orchestrator ---
+      - provider: nine-router
+        model: hive/deepseek-ai/deepseek-v4.1-flash-1017
+      # --- cross-family reviewer ---
+      - provider: nine-router
+        model: hive/zai-org/glm-5.3-flash
+      # --- multimodal / reader / coordinator ---
+      - provider: nine-router
+        model: ag/gemini-3.8-flash
+      # --- director / adjudicator ---
+      - provider: nine-router
+        model: ag/gemini-4-argon
+      # --- opt-in only (quota) ---
+      - provider: nine-router
+        model: ag/claude-sonnet-5-5
+      - provider: nine-router
+        model: ag/claude-opus-5-5
+      # --- OpenCode Bridge (localhost:8879) ---
+      - provider: nine-router
+        model: ocp/deepseek-v4.1-flash
+      - provider: nine-router
+        model: ocp/mimo-v2.6-flash
+      - provider: nine-router
+        model: ocp/nemotron-3.5-super-vl
+      - provider: nine-router
+        model: ocp/nemotron-3.5-lightning
+      - provider: nine-router
+        model: ocp/big-pickle
+      - provider: nine-router
+        model: ocp/glm-5.3-flash
+
+- insert:
+    - id: mcp-exa
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: exa
+        transport: streamable-http
+        url: https://mcp.exa.ai/mcp
+        failOnStartupError: false
+    - id: mcp-linkedin
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: linkedin
+        transport: stdio
+        command: uvx
+        args:
+          - 'mcp-server-linkedin@latest'
+        env:
+          UV_HTTP_TIMEOUT: '300'
+        failOnStartupError: false
+    - id: dsh-routing-v2
+      name: dsh-routingV2
