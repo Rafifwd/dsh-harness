@@ -1,0 +1,38 @@
+# Dependencies & caches
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Environment & credentials (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Runtime state, databases, binaries, & backups
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.so
+*.bak*
+*.before
+routing-guard-state.json
+routing-guard-ledger.jsonl
+
+# Scratch, test workdirs, & logs
+.probe/
+.diag/
+.octest/
+.svgtest/
+v4/.tmp/
+.agent-output/
+.git-workflow-tmp/
+logs/
+*.log
+.DS_Store

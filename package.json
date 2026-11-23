@@ -1,0 +1,28 @@
+{
+  "name": "dsh-harness",
+  "version": "0.1.0",
+  "description": "Unified control plane, native runtime guards, protocol router, bridge adapters, and telemetry CLI for DeepSeek Harness (DSH)",
+  "private": true,
+  "type": "module",
+  "main": "./v3/plugin/index.js",
+  "exports": {
+    ".": "./v3/plugin/index.js",
+    "./core": "./src/core/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "dsh-harness": "./bin/dsh-harness.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node plugin-tests/run.mjs",
+    "test:v2": "node --test test/*.mjs",
+    "test:bridge": "python3 -m unittest discover -s v3/bridge -p 'test_*.py' -v",
+    "test:agent-bridge": "python3 -m unittest discover -s src/bridge/ocp-agent -p 'test_*.py' -v",
+    "test:mutation": "node v4/evidence/mutation-check.mjs && node v4/evidence/x5-mutate-intent-frame.mjs",
+    "doctor": "node bin/dsh-harness.mjs doctor",
+    "audit": "node bin/dsh-harness.mjs audit"
+  }
+}
